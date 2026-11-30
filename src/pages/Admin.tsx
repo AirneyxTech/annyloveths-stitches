@@ -12,7 +12,6 @@ export default function Admin() {
   const [orders, setOrders] = useState<any[]>([]);
   const [products, setProducts] = useState<any[]>([]);
 
-  // New Product Form State
   const [newProduct, setNewProduct] = useState({ name: '', price: '', category: '', description: '', discount: '0' });
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [isUploading, setIsUploading] = useState(false);
@@ -56,34 +55,61 @@ export default function Admin() {
     e.preventDefault();
     setIsUploading(true);
 
-    let imageUrl = '';
-
-    // 1. Upload Image to Supabase Storage
-    if (imageFile) {
-      const fileExt = imageFile.name.split('.').pop();
-      const fileName = `${Math.random()}.${fileExt}`;
-      const { error: uploadError } = await supabase.storage.from('product-images').upload(fileName, imageFile);
-      
-      if (!uploadError) {
-        const { data } = supabase.storage.from('product-images').getPublicUrl(fileName);
-        imageUrl = data.publicUrl;
-      }
+    if (!imageFile) {
+      alert("Please select an image file first!");
+      setIsUploading(false);
+      return;
     }
 
-    // 2. Save Product to Database
-    if (imageUrl) {
-      await supabase.from('products').insert([{
+    try {
+      // 1. Upload Image
+      const fileExt = imageFile.name.split('.').pop();
+      const fileName = `${Date.now()}.${fileExt}`;
+      
+      const { error: uploadError } = await supabase.storage
+        .from('product-images')
+        .upload(fileName, imageFile);
+      
+      if (uploadError) {
+        alert(`Storage Error: ${uploadError.message}\n\nDid you make the bucket public?`);
+        setIsUploading(false);
+        return;
+      }
+
+      // 2. Get URL
+      const { data: urlData } = supabase.storage.from('product-images').getPublicUrl(fileName);
+      
+      if (!urlData || !urlData.publicUrl) {
+        alert("Could not generate image URL.");
+        setIsUploading(false);
+        return;
+      }
+
+      // 3. Save to Database
+      const { error: dbError } = await supabase.from('products').insert([{
         name: newProduct.name,
         price: parseFloat(newProduct.price),
         category: newProduct.category,
         description: newProduct.description,
         discount: parseFloat(newProduct.discount || '0'),
-        image_url: imageUrl
+        image_url: urlData.publicUrl
       }]);
+
+      if (dbError) {
+        alert(`Database Error: ${dbError.message}`);
+        setIsUploading(false);
+        return;
+      }
+
+      alert("✅ Product Added Successfully!");
       setNewProduct({ name: '', price: '', category: '', description: '', discount: '0' });
       setImageFile(null);
       fetchProducts();
+      
+    } catch (err: any) {
+      alert(`Unexpected Error: ${err.message}`);
     }
+    
     setIsUploading(false);
   };
 
@@ -122,6 +148,7 @@ export default function Admin() {
           <div>
             <h1 className="text-3xl font-serif font-bold text-[#4c1d95] mb-8">Manage Orders</h1>
             <div className="space-y-4">
+              {orders.length === 0 && <p className="text-gray-500">No orders yet.</p>}
               {orders.map(order => (
                 <div key={order.id} className="bg-white p-6 rounded-3xl shadow-sm border border-purple-100">
                   <div className="flex justify-between items-center border-b border-purple-50 pb-4 mb-4">
@@ -160,7 +187,7 @@ export default function Admin() {
                 
                 <div className="md:col-span-2">
                   <label className="block text-sm text-gray-500 mb-2">Upload Image</label>
-                  <input type="file" accept="image/*" onChange={e => setImageFile(e.target.files?.[0] || null)} className="w-full p-2 border border-purple-100 rounded-xl" required />
+                  <input type="file" accept="image/*" onChange={e => setImageFile(e.target.files?.[0] || null)} className="w-full p-2 border border-purple-100 rounded-xl" />
                 </div>
 
                 <button type="submit" disabled={isUploading} className="btn-primary md:col-span-2 flex items-center justify-center gap-2">
@@ -171,9 +198,10 @@ export default function Admin() {
 
             {/* Product List */}
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              {products.length === 0 && <p className="text-gray-500">No products in database yet.</p>}
               {products.map(p => (
                 <div key={p.id} className="bg-white p-4 rounded-2xl border border-purple-100 flex gap-4">
-                  <img src={p.image_url} className="w-20 h-20 object-cover rounded-lg" />
+                  <img src={p.image_url} className="w-20 h-20 object-cover rounded-lg" alt={p.name} />
                   <div>
                     <h3 className="font-bold">{p.name}</h3>
                     <p className="text-sm text-gray-500">₦{p.price.toLocaleString()}</p>
