@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { supabase } from '../lib/supabase';
-import { Package, DollarSign, LogOut, Printer, Upload, Plus, Tag } from 'lucide-react';
+import { Package, LogOut, Upload, Plus, Tag } from 'lucide-react';
 
 export default function Admin() {
   const [session, setSession] = useState<any>(null);
