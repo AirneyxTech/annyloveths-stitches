@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { CartProvider } from './context/CartContext';
 import Header from './components/Header';
 import CartModal from './components/CartModal';
+import FlierPopup from './components/FlierPopup'; // <-- Import added
 import Hero from './sections/Hero';
 import FeaturedKnits from './sections/FeaturedKnits';
 import JewelrySection from './sections/JewelrySection';
@@ -38,6 +39,7 @@ function App() {
         <div className="grain-overlay pointer-events-none fixed inset-0 z-50 opacity-[0.03]" />
         <Header />
         <CartModal />
+        <FlierPopup /> {/* <-- Added here */}
         
         <main className="relative z-10">
           <Hero />
